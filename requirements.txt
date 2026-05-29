@@ -1,0 +1,24 @@
+# =====================================================================
+#  RAG + Vector Search Engine — Dependencies
+# =====================================================================
+#
+#  That's it. Three dependencies. No LangChain, no LlamaIndex,
+#  no ChromaDB, no FAISS, no Pinecone.
+#
+#  The custom algorithms (HNSW, KD-Tree, Brute Force) use only
+#  NumPy and the Python standard library.
+#
+#  Install:
+#      pip install -r requirements.txt
+#
+#  Run:
+#      streamlit run app.py
+#
+#  Prerequisites:
+#      - Ollama running locally (ollama serve)
+#      - Models pulled: ollama pull nomic-embed-text && ollama pull llama3.2
+# =====================================================================
+
+streamlit>=1.28.0
+numpy>=1.24.0
+requests>=2.28.0
