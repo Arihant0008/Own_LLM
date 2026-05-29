@@ -1,242 +1,130 @@
-# 🧠 Own LLM — Build Your Own AI from Scratch
+# RAG + Vector Search Engine
 
-A fully working **Vector Database** built from scratch with a web UI. Implements **HNSW**, **KD-Tree**, and **Brute Force** search algorithms side-by-side, plus a **RAG pipeline** powered by a local LLM via [Ollama](https://ollama.com).
+This project is a Python and Streamlit demo of a Retrieval-Augmented Generation workflow with three vector search backends:
 
-> **Built as an educational project** to show how production vector databases like Pinecone, Weaviate, and Chroma actually work under the hood.
+- HNSW
+- KD-Tree
+- Brute Force
 
----
+It is designed to make the full pipeline visible and easy to explain: document ingestion, chunking, embedding, vector search, prompt assembly, and LLM answer generation through Ollama.
 
-## 🏗️ Architecture
+## Overview
 
-```
-┌──────────────────────────────────────────────────────────┐
-│                    Browser (:8080)                        │
-│         PCA Scatter Plot · Search · RAG Chat             │
-└─────────────────────┬────────────────────────────────────┘
-                      │ REST API
-┌─────────────────────▼────────────────────────────────────┐
-│              Node.js Express Server                      │
-│         REST endpoints · Ollama proxy · Static files     │
-│                                                          │
-│    ┌──────────────────┐      ┌─────────────────────┐     │
-│    │  Python Engine   │      │     Ollama API       │     │
-│    │  (child process) │      │   (local AI models)  │     │
-│    │                  │      │                      │     │
-│    │  • HNSW Graph    │      │  • nomic-embed-text  │     │
-│    │  • KD-Tree       │      │  • llama3.2          │     │
-│    │  • BruteForce    │      │                      │     │
-│    │  • NumPy math    │      │                      │     │
-│    └──────────────────┘      └─────────────────────┘     │
-└──────────────────────────────────────────────────────────┘
-```
+The app lets you paste text or upload a `.txt` file, embeds the content with a local Ollama model, stores the vectors in three different indexes, and then compares retrieval quality and latency across them.
 
-**Node.js** is the backend — it serves the frontend, handles all REST endpoints, and talks to Ollama. The **Python engine** runs as a child process (spawned by Node.js) and handles all vector operations via stdin/stdout JSON IPC. **No extra servers, no extra ports** — just `node server.js`.
+The codebase stays intentionally small and explicit so it is easy to understand without relying on higher-level frameworks.
 
----
-
-## 🔬 How It Works
+## Project Structure
 
 ```
-Your Text
-    │
-    ▼
-Ollama (nomic-embed-text)    ← converts text to a 768-dimensional vector
-    │
-    ▼
-HNSW Index (Python)          ← indexes the vector in a multilayer graph
-    │
-    ▼
-Semantic Search              ← finds nearest neighbors in vector space
-    │
-    ▼
-Ollama (llama3.2)            ← reads retrieved chunks, generates an answer
-    │
-    ▼
-Answer
+.
+├── app.py
+├── rag.py
+├── vector_store.py
+├── algorithms/
+│   ├── __init__.py
+│   ├── bruteforce.py
+│   ├── distances.py
+│   ├── hnsw.py
+│   └── kdtree.py
+├── requirements.txt
+└── README.md
 ```
 
-**HNSW** (Hierarchical Navigable Small World) is the same algorithm used by Pinecone, Weaviate, Chroma, and Milvus. It builds a multilayer graph where each layer is progressively sparser — searches start at the top layer and zoom in, achieving **O(log N)** complexity instead of O(N) for brute force.
+### Main Files
 
----
+- [app.py](app.py): Streamlit user interface and interactive tabs.
+- [rag.py](rag.py): Chunking, retrieval, prompt construction, and Ollama requests.
+- [vector_store.py](vector_store.py): Keeps the search backends aligned on the same data.
+- [algorithms/](algorithms): Search and distance implementations.
 
-## 📁 Project Structure
+## Features
 
-```
-Own_LLM/
-├── server.js                ← Node.js backend (Express, Ollama proxy, spawns Python)
-├── package.json             ← Node.js dependencies
-├── .env                     ← Environment config (port, Ollama settings)
-├── .gitignore
-│
-├── public/
-│   └── index.html           ← Frontend (PCA scatter plot, search UI, RAG chat)
-│
-└── engine/                  ← Python HNSW engine (pure Python + NumPy)
-    ├── engine_process.py    ← IPC handler (stdin/stdout JSON protocol)
-    ├── hnsw.py              ← HNSW algorithm implementation
-    ├── kdtree.py            ← KD-Tree implementation
-    ├── bruteforce.py        ← Brute Force baseline
-    ├── distances.py         ← Distance metrics (Cosine, Euclidean, Manhattan)
-    └── requirements.txt     ← Python dependencies (just NumPy)
-```
+- Document ingestion from pasted text or `.txt` upload.
+- Chunking with overlap for retrieval-friendly context windows.
+- Embedding generation through local Ollama models.
+- Three search backends for comparison.
+- Distance metrics including cosine, Euclidean, and Manhattan.
+- RAG chat with step-by-step visibility into the pipeline.
+- Benchmark-style comparison of latency and retrieval accuracy.
 
----
+## How It Works
 
-## 🚀 Quick Start
+1. The user provides a document.
+2. The document is split into overlapping chunks.
+3. Each chunk is embedded with `nomic-embed-text`.
+4. The vectors are inserted into HNSW, KD-Tree, and brute-force indexes.
+5. A query is embedded and searched against the selected index.
+6. Retrieved chunks are assembled into a prompt.
+7. Ollama generates the final response.
 
-### Prerequisites
+## Requirements
 
-| Tool | Purpose | Install |
-|------|---------|---------|
-| **Node.js** (v18+) | Backend server | [nodejs.org](https://nodejs.org) |
-| **Python** (3.9+) | Vector engine | [python.org](https://python.org) |
-| **Ollama** *(optional)* | Local AI models for RAG | [ollama.com](https://ollama.com) |
+- Python 3.9 or newer
+- Ollama installed locally
+- The following models pulled locally:
+  - `nomic-embed-text`
+  - `llama3.2`
 
-### Step 1 — Clone & Install
+## Installation
 
 ```bash
-git clone https://github.com/Arihant0008/Own_LLM.git
-cd Own_LLM
+pip install -r requirements.txt
 ```
 
-Install Node.js dependencies:
-```bash
-npm install
-```
+If you are using a virtual environment, activate it before installing dependencies.
 
-Install Python dependencies:
-```bash
-pip install -r engine/requirements.txt
-```
+## Ollama Setup
 
-### Step 2 — Configure Environment
-
-Create a `.env` file (or edit the existing one):
-```env
-PORT=8080
-OLLAMA_URL=http://127.0.0.1:11434
-EMBED_MODEL=nomic-embed-text
-GEN_MODEL=llama3.2
-```
-
-### Step 3 — (Optional) Setup Ollama for RAG
+Start Ollama and download the required models:
 
 ```bash
-ollama pull nomic-embed-text    # ~274 MB — embedding model
-ollama pull llama3.2            # ~2 GB — language model
-ollama serve                    # start Ollama server
+ollama serve
+ollama pull nomic-embed-text
+ollama pull llama3.2
 ```
 
-> **Note:** The vector search demo works without Ollama. Ollama is only needed for the Documents tab and Ask AI (RAG) features.
+If you already have Ollama running as a service, you only need to pull the models.
 
-### Step 4 — Run
+## Running The App
 
 ```bash
-node server.js
+streamlit run app.py
 ```
 
-Open **http://localhost:8080** in your browser.
+Open the app in your browser at http://localhost:8501.
 
-You should see:
-```
-═══════════════════════════════════════════════════
-  🧠 VectorDB — Your Own AI
-  http://localhost:8080
-  HNSW + KD-Tree + BruteForce (Python engine)
-  Ollama: http://127.0.0.1:11434
-═══════════════════════════════════════════════════
-  ✓ Python engine: 20 demo vectors loaded
-  ✓ Ollama: ONLINE (nomic-embed-text + llama3.2)
-```
+## UI Tabs
 
----
+### Document Ingestion
 
-## 🎮 Usage Guide
+Paste content or upload a text file, then inspect how the data is chunked and indexed.
 
-### Tab 1: Search (Demo Vectors)
-- Type any concept: `binary tree`, `sushi`, `basketball`, `calculus`
-- Choose algorithm: **HNSW**, **KD-Tree**, or **Brute Force**
-- Choose distance metric: **Cosine**, **Euclidean**, or **Manhattan**
-- Click **⚡ SEARCH** — results appear with distances
-- Click **▶ COMPARE ALL ALGOS** to benchmark all 3 algorithms
+### Vector Search
 
-The scatter plot shows all 20 vectors projected to 2D using PCA. The 4 semantic categories (CS, Math, Food, Sports) form distinct clusters.
+Run a query against a chosen backend and compare the returned chunks and distances.
 
-### Tab 2: Documents (Real Embeddings)
-*Requires Ollama*
-- Type a title and paste any text (lecture notes, articles, etc.)
-- Click **⚡ EMBED & INSERT**
-- Long documents are automatically split into overlapping 250-word chunks
-- Each chunk gets a real 768D embedding via `nomic-embed-text`
+### RAG Chat
 
-### Tab 3: Ask AI (RAG Pipeline)
-*Requires Ollama*
-1. Insert some documents in Tab 2 first
-2. Type a question about your documents
-3. Click **🤖 ASK AI**
+Ask questions and inspect the end-to-end flow, including embeddings, retrieval, and prompt assembly.
 
-Behind the scenes:
-1. Your question → embedded with `nomic-embed-text` (768D vector)
-2. HNSW search → finds 3 most semantically similar chunks
-3. Retrieved chunks → sent as context to `llama3.2`
-4. `llama3.2` → generates an answer based on your documents
+### Algorithm Comparison
 
----
+Compare the three backends side by side to see accuracy and latency differences.
 
-## 🔧 Algorithm Details
+## Notes On The Algorithms
 
-### HNSW (Hierarchical Navigable Small World)
-- **Complexity:** O(log N) approximate search
-- **Parameters:** M=16 neighbors/layer, ef_construction=200
-- **Layer assignment:** Exponential distribution `floor(-log(rand()) / ln(M))`
-- **Search:** Greedy descent through upper layers → beam search at layer 0
-- Layer 0 has all nodes; higher layers have exponentially fewer nodes
-- Same algorithm used in production by Pinecone, Weaviate, Chroma, Milvus
+- HNSW is optimized for fast approximate nearest-neighbor search.
+- KD-Tree is easy to reason about but loses efficiency in higher dimensions.
+- Brute force is the baseline for correctness and comparison.
 
-### KD-Tree (K-Dimensional Tree)
-- **Complexity:** O(log N) exact search (low dimensions)
-- Binary space partitioning, cycling through dimensions
-- Prunes subtrees using "ball within hyperslab" distance bounds
-- **Weakness:** Degrades at high dimensions (curse of dimensionality)
+## Troubleshooting
 
-### Brute Force
-- **Complexity:** O(N·d) exact search
-- Exhaustive distance computation against every vector
-- Used as baseline and fallback for small document sets
+- If the app cannot reach Ollama, make sure `ollama serve` is running.
+- If embeddings fail, confirm that `nomic-embed-text` is installed locally.
+- If generation fails, confirm that `llama3.2` is installed locally.
+- If Streamlit does not start, verify that the dependencies installed successfully in the active Python environment.
 
----
+## Why This Repo Exists
 
-## 📡 REST API
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/search?v=...&k=5&metric=cosine&algo=hnsw` | Demo vector search |
-| `POST` | `/insert` | Insert demo vector |
-| `DELETE` | `/delete/:id` | Delete demo vector |
-| `GET` | `/items` | List all demo vectors |
-| `GET` | `/benchmark?v=...&k=5&metric=cosine` | Benchmark all algos |
-| `GET` | `/hnsw-info` | HNSW graph structure |
-| `GET` | `/stats` | Database statistics |
-| `POST` | `/doc/insert` | Insert document (requires Ollama) |
-| `GET` | `/doc/list` | List stored documents |
-| `DELETE` | `/doc/delete/:id` | Delete document |
-| `POST` | `/doc/ask` | RAG pipeline (requires Ollama) |
-| `GET` | `/status` | System status |
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology | Purpose |
-|-------|-----------|---------|
-| **Frontend** | HTML/CSS/JS, Canvas API | UI, PCA scatter plot, chat |
-| **Backend** | Node.js, Express | REST API, Ollama proxy |
-| **Vector Engine** | Python, NumPy | HNSW, KD-Tree, BruteForce |
-| **AI Models** | Ollama (local) | Embeddings + LLM generation |
-| **IPC** | stdin/stdout JSON | Node.js ↔ Python communication |
-
----
-
-## 📜 License
-
-MIT — use this however you want.
+The goal of this project is to demonstrate a full RAG workflow in a way that is easy to inspect, explain, and benchmark. It is useful both as a learning project and as an interview-ready technical demo.
